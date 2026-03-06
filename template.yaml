@@ -10,7 +10,7 @@ Globals:
       Variables:
         CONVERSATION_TABLE: !Ref ConversationTable
         AUDIO_BUCKET: !Ref AudioBucket
-        HUGGINGFACE_API_KEY: "YourTokenHere"
+        HUGGINGFACE_API_KEY: !Ref HuggingFaceApiKey
 
 Resources:
   # S3 Bucket for Audio Storage (required for AWS Transcribe)
