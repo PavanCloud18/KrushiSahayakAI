@@ -1,0 +1,145 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Krushi Sahayak AI - Voice-based Agricultural Assistant
+Globals:
+  Function:
+    Timeout: 30
+    Runtime: python3.11
+    Environment:
+      Variables:
+        CONVERSATION_TABLE:
+          Ref: ConversationTable
+        AUDIO_BUCKET:
+          Ref: AudioBucket
+        HUGGINGFACE_API_KEY: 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
+Resources:
+  AudioBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName:
+        Fn::Sub: krushi-sahayak-audio-${AWS::AccountId}
+      CorsConfiguration:
+        CorsRules:
+        - AllowedHeaders:
+          - '*'
+          AllowedMethods:
+          - GET
+          - PUT
+          - POST
+          AllowedOrigins:
+          - '*'
+          MaxAge: 3000
+  WebsiteBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName:
+        Fn::Sub: krushi-sahayak-web-${AWS::AccountId}
+      WebsiteConfiguration:
+        IndexDocument: index.html
+        ErrorDocument: error.html
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: false
+        BlockPublicPolicy: false
+        IgnorePublicAcls: false
+        RestrictPublicBuckets: false
+  WebsiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket:
+        Ref: WebsiteBucket
+      PolicyDocument:
+        Statement:
+        - Sid: PublicReadGetObject
+          Effect: Allow
+          Principal: '*'
+          Action: s3:GetObject
+          Resource:
+            Fn::Sub: ${WebsiteBucket.Arn}/*
+  ConversationTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: krushi-sahayak-conversations
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+      - AttributeName: userId
+        AttributeType: S
+      - AttributeName: timestamp
+        AttributeType: N
+      KeySchema:
+      - AttributeName: userId
+        KeyType: HASH
+      - AttributeName: timestamp
+        KeyType: RANGE
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+  TranscribeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: krushi-transcribe
+      CodeUri: TranscribeFunction
+      Handler: app.lambda_handler
+      Policies:
+      - AWSLambdaBasicExecutionRole
+      - S3CrudPolicy:
+          BucketName:
+            Ref: AudioBucket
+      - Statement:
+        - Effect: Allow
+          Action:
+          - transcribe:StartTranscriptionJob
+          - transcribe:GetTranscriptionJob
+          Resource: '*'
+      Events:
+        TranscribeAPI:
+          Type: Api
+          Properties:
+            Path: /transcribe
+            Method: post
+            RestApiId:
+              Ref: ApiGateway
+    Metadata:
+      SamResourceId: TranscribeFunction
+  ProcessQueryFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: krushi-process-query
+      CodeUri: ProcessQueryFunction
+      Handler: app.lambda_handler
+      Timeout: 60
+      Policies:
+      - DynamoDBCrudPolicy:
+          TableName:
+            Ref: ConversationTable
+      Events:
+        ProcessAPI:
+          Type: Api
+          Properties:
+            Path: /process
+            Method: post
+            RestApiId:
+              Ref: ApiGateway
+    Metadata:
+      SamResourceId: ProcessQueryFunction
+  ApiGateway:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: prod
+      Cors:
+        AllowMethods: '''GET,POST,OPTIONS'''
+        AllowHeaders: '''Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'''
+        AllowOrigin: '''*'''
+Outputs:
+  ApiEndpoint:
+    Description: API Gateway endpoint URL
+    Value:
+      Fn::Sub: https://${ApiGateway}.execute-api.${AWS::Region}.amazonaws.com/prod/
+  WebsiteURL:
+    Description: Website URL
+    Value:
+      Fn::GetAtt:
+      - WebsiteBucket
+      - WebsiteURL
+  ConversationTableName:
+    Description: DynamoDB table name
+    Value:
+      Ref: ConversationTable
