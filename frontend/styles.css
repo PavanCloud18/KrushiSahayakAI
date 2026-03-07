@@ -461,6 +461,19 @@ footer {
 .record-btn-small.recording {
     background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
     animation: pulse 1.5s infinite;
+    position: relative;
+}
+
+.record-btn-small.recording::after {
+    content: '';
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 8px;
+    height: 8px;
+    background: red;
+    border-radius: 50%;
+    border: 2px solid white;
 }
 
 /* Read Aloud Button */

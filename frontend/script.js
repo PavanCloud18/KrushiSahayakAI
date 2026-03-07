@@ -52,8 +52,9 @@ function addMessage(text, isUser, audioUrl = null) {
         .replace(/\*(.*?)\*/g, '$1')       // Remove *italic* markers
         .replace(/##\s+/g, '\n')           // Convert ## to newlines
         .replace(/#\s+/g, '\n')            // Convert # to newlines
-        .replace(/\n\s*\n/g, '\n\n');      // Normalize multiple newlines
-    textDiv.textContent = displayText;
+        .replace(/\n\s*\n/g, '\n\n')       // Normalize multiple newlines
+        .replace(/\n/g, '<br>');           // Convert newlines to HTML line breaks
+    textDiv.innerHTML = displayText;
     messageDiv.appendChild(textDiv);
     
     // Add read-aloud button for AI responses only
@@ -112,7 +113,8 @@ async function toggleRecording() {
             mediaRecorder.start();
             isRecording = true;
             recordBtn.classList.add('recording');
-            recordBtn.textContent = '⏹️';
+            recordBtn.textContent = '🎙️';
+            recordBtn.title = 'Press to start/stop recording';
         } catch (error) {
             console.error('Microphone error:', error);
             alert('Could not access microphone. Please check permissions.');
@@ -492,6 +494,11 @@ function updateUILanguage(lang) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    // Preload voices for Chrome
+    if ('speechSynthesis' in window) {
+        window.speechSynthesis.getVoices();
+    }
+    
     const recordBtn = document.getElementById('recordBtn');
     const sendBtn = document.getElementById('sendBtn');
     const textInput = document.getElementById('textInput');
